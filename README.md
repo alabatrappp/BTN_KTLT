@@ -13,3 +13,7 @@ Chương trình chuyển đổi hai chiều giữa **văn bản (Text)** và **m
 Sử dụng trình biên dịch GCC:
 ```bash
 gcc -Wall -Wextra main.c morse.c -o morse
+```
+
+## Sơ đồ thiết kế Top-Down
+![Sơ đồ thiết kế Top-Down](BTN_sodocay.drawio.png)
