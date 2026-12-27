@@ -42,5 +42,5 @@ fclose(fin), fclose(fout) ──▶ kết thúc (return 0)
 
 ## Flowchart
 <p align="center">
-  <img src="flowchart.drawio.png" alt="Flowchart" width="500">
+  <img src="Flowchart.drawio.png" alt="Flowchart" width="500">
 </p>
