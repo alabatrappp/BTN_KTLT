@@ -39,3 +39,6 @@ laFileMorse(fin) ──(rewind)──▶ trả về 1 (Morse) hoặc 0 (Text)
    ▼
 fclose(fin), fclose(fout) ──▶ kết thúc (return 0)
 ```
+
+## Flowchart
+![](flowchart.drawio.png)
