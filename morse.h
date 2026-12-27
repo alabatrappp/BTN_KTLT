@@ -8,46 +8,19 @@
 
 #include <stdio.h>
 
-/* Các hằng số tránh sử dụng giá trị hằng trực tiếp (magic numbers) */
-#define SO_DOI_SO_HOP_LE    3
-#define KICH_THUOC_TRA_LOI  8
-#define SUC_CHUA_KHOI_TAO   16
-#define DONG_BAT_DAU        1
-#define THANH_CONG          1
-#define THAT_BAI            0
+/* Mở tệp đầu vào để đọc; báo lỗi ra stderr nếu không mở được. */
+FILE *moTepVao(const char *tenTep);
 
-/* Cấu trúc lưu một cặp ký tự thường và chuỗi mã Morse tương ứng */
-typedef struct {
-    char kyTu;
-    const char *ma;
-} CapMorse;
+/* Mở tệp đầu ra để ghi; nếu tệp đã tồn tại sẽ hỏi xác nhận ghi đè (y/n). */
+FILE *moTepRa(const char *tenTep);
 
-/* Các loại file có thể gặp sau khi đọc kiểm tra file đầu vào */
-typedef enum {
-    VAN_BAN,
-    MORSE,
-    LOI_DOC
-} LoaiTep;
+/* Nhận diện tệp là mã Morse (trả về 1) hay văn bản thường (trả về 0). */
+int laFileMorse(FILE *fin);
 
-/* Mở file đầu vào ở chế độ đọc */
-FILE *moTepVao(const char *ten);
+/* Mã hóa nội dung từ tệp văn bản fin sang mã Morse ghi vào fout. */
+void maHoaVanBan(FILE *fin, FILE *fout);
 
-/* Kiểm tra nội dung file là VAN_BAN hay MORSE và đưa con trỏ về đầu file */
-LoaiTep nhanDangTep(FILE *vao);
-
-/* Kiểm tra file đầu ra đã tồn tại chưa (hỏi y/n) và mở file để ghi */
-FILE *chuanBiTepRa(const char *ten, int *huy);
-
-/* Chuyển 1 ký tự thường sang chuỗi mã Morse */
-const char *doiKyTuSangMorse(int c);
-
-/* Chuyển 1 chuỗi mã Morse sang ký tự (trả '#' nếu là 8 dấu chấm) */
-int doiMorseSangKyTu(const char *ma);
-
-/* Mã hóa file văn bản sang file Morse */
-int maHoaVanBan(FILE *vao, FILE *ra);
-
-/* Giải mã file Morse sang file văn bản */
-int giaiMaMorse(FILE *vao, FILE *ra);
+/* Giải mã nội dung từ tệp mã Morse fin sang văn bản thường ghi vào fout. */
+void giaiMaMorse(FILE *fin, FILE *fout);
 
 #endif

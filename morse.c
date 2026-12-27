@@ -5,232 +5,231 @@
  */
 #include "morse.h"
 #include <ctype.h>
-#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
-/* Bảng mã Morse chuẩn (chữ thường, chữ số 0-9 và các dấu câu theo đề bài) */
-static const CapMorse bangMorse[] = {
-    {'a', ".-"},   {'b', "-..."}, {'c', "-.-."}, {'d', "-.."},  {'e', "."},
-    {'f', "..-."}, {'g', "--."},  {'h', "...."}, {'i', ".."},   {'j', ".---"},
-    {'k', "-.-"},  {'l', ".-.."}, {'m', "--"},   {'n', "-."},   {'o', "---"},
-    {'p', ".--."}, {'q', "--.-"}, {'r', ".-."},  {'s', "..."},  {'t', "-"},
-    {'u', "..-"},  {'v', "...-"}, {'w', ".--"},  {'x', "-..-"}, {'y', "-.--"},
-    {'z', "--.."}, {'0', "-----"}, {'1', ".----"}, {'2', "..---"},
-    {'3', "...--"}, {'4', "....-"}, {'5', "....."}, {'6', "-...."},
-    {'7', "--..."}, {'8', "---.."}, {'9', "----."}, {'.', ".-.-.-"},
-    {',', "--..--"}, {'?', "..--.."}, {':', "---..."}, {'-', "-....-"}
+typedef struct {
+    char kyTu;
+    const char *ma;
+} BangMorse;
+
+/* Bảng mã Morse chuẩn theo đề bài: chữ cái (a-z), chữ số (0-9) và 5 dấu câu */
+static const BangMorse BANG_MORSE[] = {
+    {'a', ".-"},     {'b', "-..."},   {'c', "-.-."},   {'d', "-.."},
+    {'e', "."},      {'f', "..-."},   {'g', "--."},    {'h', "...."},
+    {'i', ".."},     {'j', ".---"},   {'k', "-.-"},    {'l', ".-.."},
+    {'m', "--"},     {'n', "-."},     {'o', "---"},    {'p', ".--."},
+    {'q', "--.-"},   {'r', ".-."},    {'s', "..."},    {'t', "-"},
+    {'u', "..-"},    {'v', "...-"},   {'w', ".--"},    {'x', "-..-"},
+    {'y', "-.--"},   {'z', "--.."},
+    {'0', "-----"},  {'1', ".----"},  {'2', "..---"},  {'3', "...--"},
+    {'4', "....-"},  {'5', "....."},  {'6', "-...."},  {'7', "--..."},
+    {'8', "---.."},  {'9', "----."},
+    {'.', ".-.-.-"}, {',', "--..--"}, {'?', "..--.."}, {':', "---..."},
+    {'-', "-....-"}
 };
 
-static const size_t soCap = sizeof(bangMorse) / sizeof(bangMorse[0]);
+static const size_t SO_LUONG_MA = sizeof(BANG_MORSE) / sizeof(BANG_MORSE[0]);
 
 /*
- * Hàm: moTepVao
- * Chức năng: Mở file đầu vào để đọc.
- * Đầu vào: ten - đường dẫn/tên file đầu vào.
- * Đầu ra: Con trỏ FILE đã mở, hoặc NULL nếu thất bại (có in lỗi ra stderr).
+ * Mục đích: Tra một ký tự văn bản sang chuỗi mã Morse tương ứng.
+ * Đầu vào:  c - ký tự cần chuyển đổi (không phân biệt hoa/thường).
+ * Đầu ra:   Con trỏ tới chuỗi mã Morse; trả về NULL nếu không tìm thấy.
  */
-FILE *moTepVao(const char *ten) {
-    /* Mở chế độ "rb" để xử lý đồng nhất ký tự xuống dòng giữa Windows và Linux */
-    FILE *tep = fopen(ten, "rb");
-    if (!tep) {
-        fprintf(stderr, "Error: %s could not be opened.\n", ten);
-    }
-    return tep;
-}
-
-/*
- * Hàm: nhanDangTep
- * Chức năng: Quét toàn bộ file để phân loại MORSE hay VAN_BAN, sau đó tua về đầu file.
- * Đầu vào: vao - con trỏ file đầu vào đã mở.
- * Đầu ra: MORSE, VAN_BAN, hoặc LOI_DOC nếu đọc/tua file thất bại.
- */
-LoaiTep nhanDangTep(FILE *vao) {
-    LoaiTep loai = MORSE;
-    int c;
-
-    while ((c = fgetc(vao)) != EOF) {
-        /* Nếu gặp bất kỳ ký tự nào khác '.', '-', '/' và khoảng trắng -> là file VAN_BAN */
-        if (c != '.' && c != '-' && c != '/' && !isspace((unsigned char)c)) {
-            loai = VAN_BAN;
-            break;
-        }
-    }
-
-    /* Kiểm tra lỗi đọc và đưa vị trí đọc về lại đầu file */
-    if (ferror(vao) || fseek(vao, 0, SEEK_SET) != 0) {
-        return LOI_DOC;
-    }
-    return loai;
-}
-
-/*
- * Hàm: chuanBiTepRa
- * Chức năng: Kiểm tra file đầu ra đã tồn tại chưa; nếu có thì hỏi ghi đè (y,n) rồi mở để ghi.
- * Đầu vào: ten - tên file đầu ra; huy - con trỏ cờ báo người dùng từ chối ghi đè.
- * Đầu ra: Con trỏ FILE mở để ghi, hoặc NULL (nếu lỗi hoặc hủy).
- */
-FILE *chuanBiTepRa(const char *ten, int *huy) {
-    *huy = 0;
-
-    /* Mở thử ở chế độ "r": nếu != NULL nghĩa là file đã tồn tại */
-    FILE *kiemTra = fopen(ten, "r");
-    if (kiemTra != NULL) {
-        fclose(kiemTra);
-        char traLoi[KICH_THUOC_TRA_LOI];
-        printf("Warning: %s already exists. Do you wish to overwrite (y,n)? ", ten);
-        fflush(stdout); /* Đảm bảo câu hỏi được in ra ngay trước khi chờ nhập */
-
-        /* Đọc bằng fgets để tránh kẹt ký tự thừa trong bộ đệm */
-        if (!fgets(traLoi, sizeof(traLoi), stdin) ||
-            (strcmp(traLoi, "y\n") != 0 && strcmp(traLoi, "y") != 0 &&
-             strcmp(traLoi, "Y\n") != 0 && strcmp(traLoi, "Y") != 0)) {
-            *huy = 1;
-            return NULL;
-        }
-    }
-
-    FILE *tep = fopen(ten, "w");
-    if (!tep) {
-        fprintf(stderr, "Error: %s could not be opened.\n", ten);
-    }
-    return tep;
-}
-
-/*
- * Hàm: doiKyTuSangMorse
- * Chức năng: Tìm chuỗi mã Morse tương ứng với 1 ký tự thường trong bảng.
- * Đầu vào: c - ký tự đã được chuyển về chữ thường.
- * Đầu ra: Con trỏ chuỗi mã Morse, hoặc NULL nếu không tồn tại (kể cả '#').
- */
-const char *doiKyTuSangMorse(int c) {
-    for (size_t i = 0; i < soCap; ++i) {
-        if (bangMorse[i].kyTu == c) {
-            return bangMorse[i].ma;
+static const char *traKyTuSangMorse(char c) {
+    c = (char)tolower((unsigned char)c);
+    for (size_t i = 0; i < SO_LUONG_MA; i++) {
+        if (BANG_MORSE[i].kyTu == c) {
+            return BANG_MORSE[i].ma;
         }
     }
     return NULL;
 }
 
 /*
- * Hàm: doiMorseSangKyTu
- * Chức năng: Tìm ký tự tương ứng với 1 cụm mã Morse trọn vẹn.
- * Đầu vào: ma - chuỗi các dấu '.' và '-' đã kết thúc bằng '\0'.
- * Đầu ra: Ký tự hợp lệ ('#' cho 8 dấu chấm), hoặc EOF nếu mã sai.
+ * Mục đích: Tra một chuỗi mã Morse sang ký tự văn bản tương ứng.
+ *           Riêng mã lỗi "........" (8 dấu chấm) được dịch thành '#'.
+ * Đầu vào:  ma - chuỗi ký tự chỉ gồm '.' và '-'.
+ * Đầu ra:   Ký tự thường tương ứng (hoặc '#'); trả về '\0' nếu mã không hợp lệ.
  */
-int doiMorseSangKyTu(const char *ma) {
+static char traMorseSangKyTu(const char *ma) {
     if (strcmp(ma, "........") == 0) {
         return '#';
     }
-    for (size_t i = 0; i < soCap; ++i) {
-        if (strcmp(bangMorse[i].ma, ma) == 0) {
-            return bangMorse[i].kyTu;
+    for (size_t i = 0; i < SO_LUONG_MA; i++) {
+        if (strcmp(BANG_MORSE[i].ma, ma) == 0) {
+            return BANG_MORSE[i].kyTu;
         }
     }
-    return EOF;
+    return '\0';
 }
 
 /*
- * Hàm: maHoaVanBan
- * Chức năng: Đọc từng ký tự từ file văn bản (dòng dài vô hạn), ghi mã Morse sang file đích.
- * Đầu vào: vao - file văn bản nguồn; ra - file Morse đích.
- * Đầu ra: THANH_CONG (1) nếu thành công, THAT_BAI (0) nếu gặp lỗi đọc/ghi.
+ * Mục đích: Mở tệp đầu vào ở chế độ đọc và báo lỗi nếu không mở được.
+ * Đầu vào:  tenTep - đường dẫn/tên tệp đầu vào.
+ * Đầu ra:   Con trỏ FILE* đã mở; trả về NULL nếu mở thất bại.
  */
-int maHoaVanBan(FILE *vao, FILE *ra) {
-    size_t dong = DONG_BAT_DAU;
-    int daGhi = 0;   /* Đánh dấu đã ghi ít nhất 1 mã trên dòng hiện tại */
-    int sangTu = 0;  /* Đánh dấu vừa gặp khoảng trắng giữa 2 từ */
+FILE *moTepVao(const char *tenTep) {
+    FILE *fin = fopen(tenTep, "r");
+    if (fin == NULL) {
+        fprintf(stderr, "Error: %s could not be opened.\n", tenTep);
+        return NULL;
+    }
+    return fin;
+}
+
+/*
+ * Mục đích: Kiểm tra tệp đầu ra đã tồn tại chưa; nếu có thì hỏi người dùng ghi đè (y/n).
+ * Đầu vào:  tenTep - đường dẫn/tên tệp đầu ra.
+ * Đầu ra:   Con trỏ FILE* mở để ghi; trả về NULL nếu người dùng từ chối hoặc lỗi mở tệp.
+ */
+FILE *moTepRa(const char *tenTep) {
+    FILE *check = fopen(tenTep, "r");
+    if (check != NULL) {
+        fclose(check);
+        printf("Warning: %s already exists. Do you wish to overwrite (y,n)? ", tenTep);
+        char traLoi[16];
+        if (fgets(traLoi, sizeof(traLoi), stdin) == NULL ||
+            (traLoi[0] != 'y' && traLoi[0] != 'Y')) {
+            return NULL;
+        }
+    }
+
+    FILE *fout = fopen(tenTep, "w");
+    if (fout == NULL) {
+        fprintf(stderr, "Error: %s could not be opened.\n", tenTep);
+        return NULL;
+    }
+    return fout;
+}
+
+/*
+ * Mục đích: Nhận diện tệp đầu vào là tệp Mã Morse hay Văn bản thường,
+ *           sau đó đưa con trỏ đọc về lại đầu tệp bằng rewind().
+ * Đầu vào:  fin - con trỏ tệp đầu vào đang mở.
+ * Đầu ra:   1 nếu là tệp Morse (chỉ gồm '.', '-', '/', whitespace và có ít nhất '.' hoặc '-');
+ *           0 nếu là tệp văn bản thường.
+ */
+int laFileMorse(FILE *fin) {
     int c;
+    int coDauChamGach = 0;
+    int laMorse = 1;
 
-    while ((c = fgetc(vao)) != EOF) {
-        if (c == '\n') {
-            if (fputc('\n', ra) == EOF) return THAT_BAI;
-            ++dong;
-            daGhi = 0;
-            sangTu = 0;
-        } else if (isspace((unsigned char)c)) {
-            /* Chỉ đánh dấu chuyển từ nếu trước đó đã có chữ trên dòng */
-            sangTu = daGhi;
+    while ((c = fgetc(fin)) != EOF) {
+        if (c == '.' || c == '-') {
+            coDauChamGach = 1;
+        } else if (c == '/' || isspace((unsigned char)c)) {
+            /* Hợp lệ trong tệp mã Morse */
         } else {
-            const char *ma = doiKyTuSangMorse(tolower((unsigned char)c));
-            if (!ma) {
-                /* Ký tự không có trong bảng (bao gồm '#') -> bỏ qua & báo lỗi theo dòng */
-                fprintf(stderr, "Error: Unrecognised character %c on line %lu.\n", c, (unsigned long)dong);
-                continue;
-            }
-            /* Giữa 2 từ chèn " / ", giữa 2 chữ cái trong cùng 1 từ chèn " " */
-            if (daGhi && fputs(sangTu ? " / " : " ", ra) == EOF) return THAT_BAI;
-            if (fputs(ma, ra) == EOF) return THAT_BAI;
-            daGhi = 1;
-            sangTu = 0;
+            laMorse = 0;
+            break;
         }
     }
-    return !ferror(vao);
+
+    rewind(fin);
+    return (laMorse && coDauChamGach);
 }
 
 /*
- * Hàm: giaiMaMorse
- * Chức năng: Đọc từng cụm Morse (cấp phát động bằng realloc) và ghi văn bản sang file đích.
- * Đầu vào: vao - file Morse nguồn; ra - file văn bản đích.
- * Đầu ra: THANH_CONG (1) nếu thành công, THAT_BAI (0) nếu hết bộ nhớ hoặc lỗi đọc/ghi.
+ * Mục đích: Chuyển đổi tệp Văn bản sang Mã Morse (đọc từng ký tự nên không giới hạn độ dài dòng).
+ *           Bỏ qua ký tự không hợp lệ (kể cả '#') và in thông báo lỗi kèm số dòng.
+ * Đầu vào:  fin - tệp nguồn văn bản; fout - tệp đích mã Morse.
+ * Đầu ra:   Ghi kết quả mã Morse vào fout; lỗi ghi ra stderr.
  */
-int giaiMaMorse(FILE *vao, FILE *ra) {
-    size_t dong = DONG_BAT_DAU;
-    size_t dai = 0;
-    size_t sucChua = 0;
-    char *cum = NULL; /* Bộ đệm động gom các dấu '.' và '-' của 1 mã Morse */
-    int daGhi = 0;
-    int sangTu = 0;
-    int thanhCong = THAT_BAI;
+void maHoaVanBan(FILE *fin, FILE *fout) {
+    int c;
+    int soDong = 1;
+    int dauDong = 1;
+    int canDauCachTu = 0;
 
-    for (;;) {
-        int c = fgetc(vao);
-        if (c == EOF && ferror(vao)) break;
-
-        if (c == '.' || c == '-') {
-            /* Mở rộng bộ đệm gấp đôi khi sắp đầy (chừa 1 chỗ cho '\0') */
-            if (dai + 1 >= sucChua) {
-                if (sucChua > SIZE_MAX / 2) break;
-                size_t moi = sucChua ? sucChua * 2 : SUC_CHUA_KHOI_TAO;
-                char *vungMoi = realloc(cum, moi);
-                if (!vungMoi) break;
-                cum = vungMoi;
-                sucChua = moi;
-            }
-            cum[dai++] = (char)c;
+    while ((c = fgetc(fin)) != EOF) {
+        if (c == '\r') {
             continue;
         }
 
-        /* Gặp ký tự ngăn cách (' ', '/', '\n' hoặc EOF) -> dịch cụm đang có */
-        if (dai > 0) {
-            cum[dai] = '\0';
-            int kyTu = doiMorseSangKyTu(cum);
-            if (kyTu == EOF) {
-               fprintf(stderr, "Error: Invalid Morse code %s on line %lu.\n", cum, (unsigned long)dong);
-                kyTu = '*';
-            }
-            if (sangTu && fputc(' ', ra) == EOF) break;
-            if (fputc(kyTu, ra) == EOF) break;
-            dai = 0;
-            daGhi = 1;
-            sangTu = 0;
+        if (c == '\n') {
+            fputc('\n', fout);
+            soDong++;
+            dauDong = 1;
+            canDauCachTu = 0;
+            continue;
         }
 
-        if (c == EOF) {
-            thanhCong = THANH_CONG;
-            break;
+        if (c == ' ' || c == '\t') {
+            if (!dauDong) {
+                canDauCachTu = 1;
+            }
+            continue;
         }
+
+        const char *ma = traKyTuSangMorse((char)c);
+        if (ma == NULL) {
+            fprintf(stderr, "Error: Unrecognised character %c on line %d.\n", c, soDong);
+            continue;
+        }
+
+        if (canDauCachTu) {
+            fprintf(fout, " / ");
+            canDauCachTu = 0;
+        } else if (!dauDong) {
+            fputc(' ', fout);
+        }
+
+        fprintf(fout, "%s", ma);
+        dauDong = 0;
+    }
+}
+
+/*
+ * Mục đích: Chuyển đổi tệp Mã Morse sang Văn bản (đọc từng ký tự nên không giới hạn độ dài dòng).
+ *           Mã lỗi "........" -> '#'. Mã không hợp lệ -> ghi '*' và in thông báo lỗi kèm số dòng.
+ * Đầu vào:  fin - tệp nguồn mã Morse; fout - tệp đích văn bản.
+ * Đầu ra:   Ghi kết quả văn bản chữ thường vào fout; lỗi ghi ra stderr.
+ */
+void giaiMaMorse(FILE *fin, FILE *fout) {
+    int c;
+    int soDong = 1;
+    char token[64];
+    size_t len = 0;
+
+    while ((c = fgetc(fin)) != EOF) {
+        if (c == '.' || c == '-') {
+            if (len < sizeof(token) - 1) {
+                token[len++] = (char)c;
+            }
+            continue;
+        }
+
+        /* Kết thúc một cụm mã Morse nếu bộ đệm đang chứa ký tự */
+        if (len > 0) {
+            token[len] = '\0';
+            char kyTu = traMorseSangKyTu(token);
+            if (kyTu != '\0') {
+                fputc(kyTu, fout);
+            } else {
+                fputc('*', fout);
+                fprintf(stderr, "Error: Invalid Morse code %s on line %d.\n", token, soDong);
+            }
+            len = 0;
+        }
+
         if (c == '/') {
-            sangTu = daGhi;
-        }
-        if (c == '\n') {
-            if (fputc('\n', ra) == EOF) break;
-            ++dong;
-            daGhi = 0;
-            sangTu = 0;
+            fputc(' ', fout);
+        } else if (c == '\n') {
+            fputc('\n', fout);
+            soDong++;
         }
     }
 
-    free(cum); /* Giải phóng bộ nhớ động trước khi thoát hàm */
-    return thanhCong;
+    /* Xử lý cụm mã Morse cuối cùng nếu tệp không kết thúc bằng '\n' */
+    if (len > 0) {
+        token[len] = '\0';
+        char kyTu = traMorseSangKyTu(token);
+        if (kyTu != '\0') {
+            fputc(kyTu, fout);
+        } else {
+            fputc('*', fout);
+            fprintf(stderr, "Error: Invalid Morse code %s on line %d.\n", token, soDong);
+        }
+    }
 }
