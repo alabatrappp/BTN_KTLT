@@ -17,3 +17,25 @@ gcc -Wall -Wextra main.c morse.c -o morse
 
 ## Sơ đồ thiết kế Top-Down
 ![Sơ đồ thiết kế Top-Down](BTN.drawio.png)
+```text
+argc, argv (tên 2 file)
+   │
+   ▼
+main()
+   ├──▶ moTepVao(argv[1]) ──▶ fin (file đọc)
+   ├──▶ moTepRa(argv[2])  ──▶ fout (file ghi, nếu có rồi thì hỏi y/n)
+   │
+   ▼
+laFileMorse(fin) ──(rewind)──▶ trả về 1 (Morse) hoặc 0 (Text)
+   │
+   ├── [ = 1 ] ──▶ giaiMaMorse(fin, fout)
+   │                  ├──▶ traMorseSangKyTu() (mã "........" ──▶ '#')
+   │                  └──▶ mã sai ──▶ ghi '*' vào fout + báo lỗi stderr
+   │
+   └── [ = 0 ] ──▶ maHoaVanBan(fin, fout)
+                      ├──▶ traKyTuSangMorse() (chữ hoa ──▶ chữ thường)
+                      └──▶ ký tự lạ ──▶ bỏ qua + báo lỗi stderr
+   │
+   ▼
+fclose(fin), fclose(fout) ──▶ kết thúc (return 0)
+```
