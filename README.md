@@ -16,4 +16,4 @@ gcc -Wall -Wextra main.c morse.c -o morse
 ```
 
 ## Sơ đồ thiết kế Top-Down
-![Sơ đồ thiết kế Top-Down](BTN_sodocay.drawio.png)
+![Sơ đồ thiết kế Top-Down](BTN.drawio.png)
