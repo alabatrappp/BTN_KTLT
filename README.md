@@ -1,2 +1,15 @@
 # BTN_KTLT
 Chuyển đổi file dữ liệu sang dạng Morse code và ngược lại.
+# HW03 - Morse Code Converter
+
+Chương trình chuyển đổi hai chiều giữa **văn bản (Text)** và **mã Morse** viết bằng ngôn ngữ C, hỗ trợ xử lý lỗi đầy đủ theo yêu cầu bài tập HW03.
+
+## Cấu trúc thư mục
+- `main.c`: Hàm chính xử lý đối số dòng lệnh, kiểm tra file và điều hướng luồng chương trình.
+- `morse.c`: Cài đặt các hàm mã hóa, giải mã và kiểm tra lỗi.
+- `morse.h`: Khai báo hằng số và nguyên mẫu hàm.
+
+## Biên dịch
+Sử dụng trình biên dịch GCC:
+```bash
+gcc -Wall -Wextra main.c morse.c -o morse
